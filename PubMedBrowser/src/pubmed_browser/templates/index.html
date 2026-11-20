@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="{{ language }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PubMed Browser</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <main class="page">
+      <nav class="language-switch" aria-label="{{ translations.flag_label }}">
+        <a
+          href="{{ url_for('index', lang='nl', q=query) }}"
+          lang="nl"
+          hreflang="nl"
+          {% if language == "nl" %}aria-current="page"{% endif %}
+          aria-label="🇳🇱 {{ translations.dutch }}"
+          title="{{ translations.dutch }}"
+        >🇳🇱 NL</a>
+        <a
+          href="{{ url_for('index', lang='en', q=query) }}"
+          lang="en"
+          hreflang="en"
+          {% if language == "en" %}aria-current="page"{% endif %}
+          aria-label="🇬🇧 {{ translations.english }}"
+          title="{{ translations.english }}"
+        >🇬🇧 EN</a>
+      </nav>
+      <header class="hero">
+        <p class="eyebrow">{{ translations.eyebrow }}</p>
+        <h1>PubMed Browser</h1>
+        <p class="subtitle">{{ translations.subtitle }}</p>
+        <form class="search" id="search-form" action="/" method="get">
+          <input type="hidden" name="lang" value="{{ language }}">
+          <label class="visually-hidden" for="query">{{ translations.search_label }}</label>
+          <input
+            id="query"
+            name="q"
+            type="search"
+            placeholder="{{ translations.search_placeholder }}"
+            value="{{ query }}"
+            required
+            autofocus
+          >
+          <button type="submit">{{ translations.search_button }}</button>
+        </form>
+        <div class="search-progress" id="search-progress" role="status" aria-live="polite" hidden>
+          <div class="search-progress-bar" aria-hidden="true"></div>
+          <span>{{ translations.search_progress }}</span>
+        </div>
+        <section class="search-help" aria-labelledby="search-help-title">
+          <h2 id="search-help-title">{{ translations.guidance_title }}</h2>
+          <p>{{ translations.guidance }}</p>
+          <ul class="search-examples">
+            <li><strong>{{ translations.example_topic }}:</strong> <code>breast cancer immunotherapy</code></li>
+            <li><strong>{{ translations.example_author }}:</strong> <code>Smith J</code></li>
+            <li><strong>{{ translations.example_pmid }}:</strong> <code>12345678</code></li>
+          </ul>
+        </section>
+      </header>
+
+      {% if error %}
+        <p class="notice error" role="alert">{{ error }}</p>
+      {% elif query %}
+        <section class="results" aria-live="polite">
+          <h2>{{ translations.results_for }} “{{ query }}”</h2>
+          {% if annual_counts %}
+            <figure class="chart-figure">
+              <figcaption>
+                <h3>{{ translations.articles_by_year }}</h3>
+                <p>{{ translations.annual_matches }} “{{ query }}”</p>
+              </figcaption>
+              <img
+                class="publication-chart"
+                src="{{ chart_image }}"
+                alt="{{ translations.articles_by_year }}: {{ query }}."
+              >
+            </figure>
+          {% elif term_counts %}
+            <figure class="chart-figure">
+              <figcaption>
+                <h3>{{ translations.articles_by_term }}</h3>
+                <p>{{ translations.bar_explanation }}</p>
+              </figcaption>
+              <img
+                class="publication-chart"
+                src="{{ chart_image }}"
+                alt="{{ translations.bar_alt }} {{ query }}."
+              >
+            </figure>
+            <figure class="chart-figure term-graph">
+              <figcaption>
+                <h3>{{ translations.term_graph }}</h3>
+                <p>{{ translations.graph_explanation }}</p>
+              </figcaption>
+              <img
+                class="publication-chart"
+                src="{{ term_graph_image }}"
+                alt="{{ translations.graph_alt }}: {% for term in term_counts %}{{ loop.index }}: {{ term }}{% if not loop.last %}, {% endif %}{% endfor %}. {{ translations.edge_alt }}"
+              >
+            </figure>
+          {% endif %}
+          {% if results %}
+            <p class="result-count">{{ results|length }} {{ translations.article_count }}</p>
+            {% for article in results %}
+              <article class="article">
+                <h3>
+                  {% if article.pmid %}
+                    <a href="https://pubmed.ncbi.nlm.nih.gov/{{ article.pmid }}/" target="_blank" rel="noopener noreferrer">
+                      {{ article.title }}
+                    </a>
+                  {% else %}
+                    {{ article.title }}
+                  {% endif %}
+                </h3>
+                <p class="metadata">
+                  {% if article.authors %}{{ article.authors }} · {% endif %}
+                  {% if article.journal %}<em>{{ article.journal }}</em>{% endif %}
+                  {% if article.publication_date %} · {{ article.publication_date }}{% endif %}
+                </p>
+                {% if article.abstract %}
+                  <p class="abstract">{{ article.abstract }}</p>
+                {% else %}
+                  <p class="abstract muted">{{ translations.abstract_missing }}</p>
+                {% endif %}
+              </article>
+            {% endfor %}
+          {% else %}
+            <p class="notice">{{ translations.no_articles }}</p>
+          {% endif %}
+        </section>
+      {% else %}
+        <p class="hint">{{ translations.initial_hint }}</p>
+      {% endif %}
+
+      <footer>{{ translations.footer }}</footer>
+    </main>
+    <script>
+      const searchForm = document.getElementById("search-form");
+      const searchProgress = document.getElementById("search-progress");
+      const searchButton = searchForm.querySelector('button[type="submit"]');
+
+      searchForm.addEventListener("submit", () => {
+        searchProgress.hidden = false;
+        searchButton.disabled = true;
+        searchButton.textContent = {{ translations.searching|tojson }};
+      });
+    </script>
+  </body>
+</html>
