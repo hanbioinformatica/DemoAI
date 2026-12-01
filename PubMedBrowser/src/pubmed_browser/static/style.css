@@ -224,6 +224,92 @@ footer {
   height: auto;
 }
 
+.interactive-term-graph {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.term-graph-svg {
+  display: block;
+  width: 100%;
+  min-width: 420px;
+  height: auto;
+}
+
+.term-graph-edge {
+  stroke: #899a97;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+
+.term-graph-edge-label {
+  fill: #17272a;
+  stroke: white;
+  stroke-width: 5px;
+  paint-order: stroke;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  font-size: 13px;
+}
+
+.term-graph-node {
+  cursor: pointer;
+}
+
+.term-graph-node circle {
+  stroke: white;
+  stroke-width: 3px;
+  transition: stroke 120ms ease, stroke-width 120ms ease;
+}
+
+.term-graph-node:hover circle,
+.term-graph-node:focus circle,
+.term-graph-node.selected circle {
+  stroke: #17272a;
+  stroke-width: 5px;
+}
+
+.term-graph-node:focus {
+  outline: none;
+}
+
+.term-graph-index {
+  fill: white;
+  text-anchor: middle;
+  font-size: 15px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.term-graph-label {
+  fill: #17272a;
+  text-anchor: middle;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.graph-details {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 10px;
+  background: #eaf1ee;
+  line-height: 1.55;
+}
+
+.graph-details h4,
+.graph-details h5 {
+  margin: 0 0 8px;
+}
+
+.graph-details p {
+  margin: 6px 0;
+}
+
+.graph-details ul {
+  margin: 6px 0 0;
+  padding-left: 22px;
+}
+
 .article {
   padding: 22px 0;
   border-top: 1px solid #dce5e1;

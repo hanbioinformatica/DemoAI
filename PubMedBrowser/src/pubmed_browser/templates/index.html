@@ -93,11 +93,16 @@
                 <h3>{{ translations.term_graph }}</h3>
                 <p>{{ translations.graph_explanation }}</p>
               </figcaption>
-              <img
-                class="publication-chart"
-                src="{{ term_graph_image }}"
-                alt="{{ translations.graph_alt }}: {% for term in term_counts %}{{ loop.index }}: {{ term }}{% if not loop.last %}, {% endif %}{% endfor %}. {{ translations.edge_alt }}"
+              <div class="interactive-term-graph">{{ term_graph_image|safe }}</div>
+              <section
+                class="graph-details"
+                id="graph-details"
+                aria-live="polite"
+                aria-labelledby="graph-details-title"
               >
+                <h4 id="graph-details-title">{{ translations.graph_details_title }}</h4>
+                <p id="graph-details-hint">{{ translations.graph_select_term }}</p>
+              </section>
             </figure>
           {% endif %}
           {% if results %}
@@ -145,6 +150,91 @@
         searchButton.disabled = true;
         searchButton.textContent = {{ translations.searching|tojson }};
       });
+
+      const termGraph = document.querySelector(".term-graph-svg");
+      const graphDetails = document.getElementById("graph-details");
+      const graphData = {{ graph_data|tojson }};
+      const graphText = {
+        total: {{ translations.graph_total_matches|tojson }},
+        period: {{ translations.graph_period|tojson }},
+        related: {{ translations.graph_related_terms|tojson }},
+        noRelated: {{ translations.graph_no_related_terms|tojson }},
+      };
+
+      if (termGraph && graphDetails) {
+        const formatCount = new Intl.NumberFormat(document.documentElement.lang);
+        const nodes = termGraph.querySelectorAll(".term-graph-node");
+
+        const selectTerm = (node) => {
+          const termIndex = Number(node.dataset.termIndex);
+          const selectedTerm = graphData.terms[termIndex];
+          if (!selectedTerm) return;
+
+          nodes.forEach((item) => {
+            const selected = item === node;
+            item.classList.toggle("selected", selected);
+            item.setAttribute("aria-pressed", String(selected));
+          });
+
+          graphDetails.replaceChildren();
+          const heading = document.createElement("h4");
+          heading.id = "graph-details-title";
+          heading.textContent = selectedTerm.term;
+          graphDetails.append(heading);
+
+          const count = document.createElement("p");
+          count.append(`${graphText.total}: `);
+          const countValue = document.createElement("strong");
+          countValue.textContent = formatCount.format(selectedTerm.count);
+          count.append(countValue);
+          graphDetails.append(count);
+
+          if (selectedTerm.years.length) {
+            const period = document.createElement("p");
+            period.append(`${graphText.period}: `);
+            const periodValue = document.createElement("strong");
+            periodValue.textContent = `${selectedTerm.years[0]}–${selectedTerm.years[selectedTerm.years.length - 1]}`;
+            period.append(periodValue);
+            graphDetails.append(period);
+          }
+
+          const relatedHeading = document.createElement("h5");
+          relatedHeading.textContent = graphText.related;
+          graphDetails.append(relatedHeading);
+
+          const relatedTerms = graphData.cooccurrences
+            .filter((edge) => edge.count > 0 && (edge.first === selectedTerm.term || edge.second === selectedTerm.term))
+            .map((edge) => ({
+              term: edge.first === selectedTerm.term ? edge.second : edge.first,
+              count: edge.count,
+            }))
+            .sort((first, second) => second.count - first.count);
+
+          if (relatedTerms.length) {
+            const list = document.createElement("ul");
+            relatedTerms.forEach((related) => {
+              const item = document.createElement("li");
+              item.textContent = `${related.term} (${formatCount.format(related.count)})`;
+              list.append(item);
+            });
+            graphDetails.append(list);
+          } else {
+            const emptyMessage = document.createElement("p");
+            emptyMessage.textContent = graphText.noRelated;
+            graphDetails.append(emptyMessage);
+          }
+        };
+
+        nodes.forEach((node) => {
+          node.addEventListener("click", () => selectTerm(node));
+          node.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              selectTerm(node);
+            }
+          });
+        });
+      }
     </script>
   </body>
 </html>

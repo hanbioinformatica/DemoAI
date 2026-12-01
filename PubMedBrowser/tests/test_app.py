@@ -101,7 +101,7 @@ def test_search_displays_articles_and_pubmed_link(
 
 @patch(
     "pubmed_browser.app.render_term_graph",
-    return_value="data:image/png;base64,graph",
+    return_value='<svg class="term-graph-svg"></svg>',
 )
 @patch(
     "pubmed_browser.app.render_term_publication_chart",
@@ -129,8 +129,11 @@ def test_multiword_search_shows_term_chart_and_graph(
     assert b"Zoektermgrafiek" in response.data
     assert b"termen die samen in PubMed-artikelen voorkomen" in response.data
     assert b"Dikkere lijnen" in response.data
+    assert b'id="graph-details"' in response.data
+    assert b"Selecteer een knoop om de termgegevens te bekijken." in response.data
+    assert b'"term": "heart"' in response.data
     assert b"data:image/png;base64,terms" in response.data
-    assert b"data:image/png;base64,graph" in response.data
+    assert b'<svg class="term-graph-svg"></svg>' in response.data
     mock_term_counts.assert_called_once_with(["heart", "health"])
 
 
@@ -265,7 +268,16 @@ def test_render_term_charts_returns_png_data_uris():
     assert render_term_publication_chart(term_counts, language="nl").startswith(
         "data:image/png;base64,"
     )
-    assert render_term_graph(["heart", "health"], {("heart", "health"): 10}).startswith(
-        "data:image/png;base64,"
-    )
+    graph = render_term_graph(["heart", "health"], {("heart", "health"): 10})
+    assert graph.startswith('<svg class="term-graph-svg"')
+    assert 'role="button" tabindex="0"' in graph
+    assert 'data-term-index="0"' in graph
+    assert ">10</text>" in graph
     assert _edge_linewidth(10, 100) > _edge_linewidth(5, 100)
+
+
+def test_render_term_graph_escapes_search_terms():
+    graph = render_term_graph(["<script>", "health"], {})
+
+    assert "&lt;script&gt;" in graph
+    assert "<script>" not in graph

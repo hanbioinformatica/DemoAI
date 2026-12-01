@@ -1,4 +1,5 @@
 import base64
+from html import escape
 from io import BytesIO
 from math import cos, pi, sin
 
@@ -113,87 +114,80 @@ def _edge_linewidth(count: int, maximum_count: int) -> float:
 
 
 def render_term_graph(
-    terms: list[str], cooccurrence_counts: dict[tuple[str, str], int]
+    terms: list[str],
+    cooccurrence_counts: dict[tuple[str, str], int],
+    language: str = "en",
 ) -> str:
-    radius = max(1, len(terms) * 0.23)
-    figure = Figure(
-        figsize=(max(6, len(terms) * 1.7), max(2.7, radius * 2.2)),
-        constrained_layout=True,
-    )
-    canvas = FigureCanvasAgg(figure)
-    axes = figure.subplots()
-    positions = {
-        term: (
-            radius * cos(pi / 2 + 2 * pi * index / len(terms)),
-            radius * sin(pi / 2 + 2 * pi * index / len(terms)),
+    if not terms:
+        return '<svg viewBox="0 0 640 360" role="group"></svg>'
+
+    radius = max(110, len(terms) * 30)
+    width = max(640, radius * 2 + 160)
+    height = radius * 2 + 120
+    center = (width / 2, height / 2)
+    node_radius = 32
+    positions = [
+        (
+            center[0] + radius * cos(pi / 2 + 2 * pi * index / len(terms)),
+            center[1] + radius * sin(pi / 2 + 2 * pi * index / len(terms)),
         )
-        for index, term in enumerate(terms)
-    }
+        for index in range(len(terms))
+    ]
     colors = _term_colors(len(terms))
     maximum_count = max(cooccurrence_counts.values(), default=0)
-
-    for (first_term, second_term), count in cooccurrence_counts.items():
-        if count <= 0:
-            continue
-        first_position = positions[first_term]
-        second_position = positions[second_term]
-        axes.plot(
-            [first_position[0], second_position[0]],
-            [first_position[1], second_position[1]],
-            color="#899a97",
-            linewidth=_edge_linewidth(count, maximum_count),
-            alpha=0.7,
-            zorder=1,
-        )
-        axes.text(
-            (first_position[0] + second_position[0]) / 2,
-            (first_position[1] + second_position[1]) / 2,
-            f"{count:,}",
-            ha="center",
-            va="center",
-            fontsize=8,
-            color="#17272a",
-            bbox={"boxstyle": "round,pad=0.15", "facecolor": "white", "alpha": 0.9},
-            zorder=2,
-        )
-
-    ordered_positions = [positions[term] for term in terms]
-    axes.scatter(
-        [position[0] for position in ordered_positions],
-        [position[1] for position in ordered_positions],
-        s=900,
-        c=colors,
-        edgecolors="white",
-        linewidths=2,
-        zorder=3,
+    graph_label = (
+        "Grafiek met PubMed-zoektermen"
+        if language == "nl"
+        else "PubMed search term graph"
     )
-    for index, (position, term) in enumerate(zip(ordered_positions, terms)):
-        axes.text(
-            position[0],
-            position[1],
-            str(index + 1),
-            ha="center",
-            va="center",
-            color="white",
-            fontsize=12,
-            fontweight="bold",
-            zorder=4,
+    term_label = "Zoekterm" if language == "nl" else "Term"
+    elements = [
+        f'<svg class="term-graph-svg" viewBox="0 0 {width:g} {height:g}" '
+        f'role="group" aria-label="{graph_label}">'
+    ]
+    for (first_term, second_term), count in cooccurrence_counts.items():
+        if count <= 0 or first_term not in terms or second_term not in terms:
+            continue
+        first_position = positions[terms.index(first_term)]
+        second_position = positions[terms.index(second_term)]
+        delta_x = second_position[0] - first_position[0]
+        delta_y = second_position[1] - first_position[1]
+        distance = (delta_x**2 + delta_y**2) ** 0.5
+        offset_x = node_radius * delta_x / distance
+        offset_y = node_radius * delta_y / distance
+        midpoint_x = (first_position[0] + second_position[0]) / 2
+        midpoint_y = (first_position[1] + second_position[1]) / 2
+        elements.append(
+            f'<line x1="{first_position[0] + offset_x:g}" '
+            f'y1="{first_position[1] + offset_y:g}" '
+            f'x2="{second_position[0] - offset_x:g}" '
+            f'y2="{second_position[1] - offset_y:g}" '
+            f'stroke-width="{_edge_linewidth(count, maximum_count):g}" '
+            'class="term-graph-edge"/>'
         )
-        axes.text(
-            position[0] * 1.2,
-            position[1] * 1.2,
-            term,
-            ha="center",
-            va="center",
-            color="#17272a",
-            fontsize=10,
+        elements.append(
+            f'<text x="{midpoint_x:g}" y="{midpoint_y:g}" '
+            'class="term-graph-edge-label">'
+            f"{count:,}</text>"
         )
 
-    axes.set_xlim(-radius * 1.5, radius * 1.5)
-    axes.set_ylim(-radius * 1.5, radius * 1.5)
-    axes.axis("off")
+    for index, (term, position, color) in enumerate(zip(terms, positions, colors)):
+        safe_term = escape(term, quote=True)
+        x, y = position
+        elements.append(
+            f'<g class="term-graph-node" role="button" tabindex="0" '
+            f'aria-label="{term_label} {index + 1}: {safe_term}" '
+            'aria-pressed="false" '
+            f'data-term-index="{index}">'
+            f'<title>{safe_term}</title>'
+            f'<circle cx="{x:g}" cy="{y:g}" r="{node_radius}" fill="{color}"/>'
+            f'<text x="{x:g}" y="{y + 5:g}" class="term-graph-index">'
+            f"{index + 1}</text>"
+            f'<text x="{x:g}" y="{y + node_radius + 20:g}" '
+            'class="term-graph-label">'
+            f"{safe_term}</text>"
+            "</g>"
+        )
 
-    image = BytesIO()
-    canvas.print_png(image)
-    encoded_image = base64.b64encode(image.getvalue()).decode("ascii")
-    return f"data:image/png;base64,{encoded_image}"
+    elements.append("</svg>")
+    return "".join(elements)
