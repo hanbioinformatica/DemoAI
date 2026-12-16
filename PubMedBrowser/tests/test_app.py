@@ -33,6 +33,19 @@ def test_homepage_renders_search_form():
     assert b"PubMed doorzoeken..." in response.data
 
 
+@patch("pubmed_browser.app.publication_counts")
+@patch("pubmed_browser.app.search_pubmed")
+def test_whitespace_only_search_shows_initial_hint_without_search(
+    mock_search, mock_counts
+):
+    response = create_app().test_client().get("/?q=%20%20%20")
+
+    assert response.status_code == 200
+    assert b"Voer hierboven een zoekopdracht in" in response.data
+    mock_search.assert_not_called()
+    mock_counts.assert_not_called()
+
+
 @patch("pubmed_browser.app.publication_counts", return_value=[])
 @patch("pubmed_browser.app.search_pubmed", return_value=[])
 def test_language_switch_preserves_query_and_translates_page(
